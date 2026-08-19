@@ -1,0 +1,77 @@
+data "aws_availability_zones" "virginia" {
+  provider = aws.virginia
+  state    = "available"
+}
+
+resource "aws_vpc" "virginia" {
+  provider             = aws.virginia
+  cidr_block           = "10.20.0.0/16"
+  enable_dns_hostnames = true
+
+  tags = {
+    Name = "nginx-virginia-vpc"
+  }
+}
+
+resource "aws_internet_gateway" "virginia" {
+  provider = aws.virginia
+  vpc_id   = aws_vpc.virginia.id
+
+  tags = {
+    Name = "nginx-virginia-igw"
+  }
+}
+
+resource "aws_subnet" "virginia_public" {
+  provider                = aws.virginia
+  vpc_id                  = aws_vpc.virginia.id
+  cidr_block              = "10.20.1.0/24"
+  availability_zone       = data.aws_availability_zones.virginia.names[0]
+  map_public_ip_on_launch = true
+
+  tags = {
+    Name = "nginx-virginia-public-subnet"
+  }
+}
+
+resource "aws_route_table" "virginia_public" {
+  provider = aws.virginia
+  vpc_id   = aws_vpc.virginia.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.virginia.id
+  }
+}
+
+resource "aws_route_table_association" "virginia_public" {
+  provider       = aws.virginia
+  subnet_id      = aws_subnet.virginia_public.id
+  route_table_id = aws_route_table.virginia_public.id
+}
+
+resource "aws_security_group" "virginia_nginx" {
+  provider    = aws.virginia
+  name        = "nginx-virginia-sg"
+  description = "Allow web traffic"
+  vpc_id      = aws_vpc.virginia.id
+
+  ingress {
+    description = "HTTP"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "nginx-virginia-sg"
+  }
+}

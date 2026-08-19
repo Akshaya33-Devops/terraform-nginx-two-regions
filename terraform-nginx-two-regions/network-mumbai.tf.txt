@@ -1,0 +1,79 @@
+data "aws_availability_zones" "mumbai" {
+  provider = aws.mumbai
+  state    = "available"
+}
+
+resource "aws_vpc" "mumbai" {
+  provider             = aws.mumbai
+  cidr_block           = "10.10.0.0/16"
+  enable_dns_hostnames = true
+
+  tags = {
+    Name = "nginx-mumbai-vpc"
+  }
+}
+
+resource "aws_internet_gateway" "mumbai" {
+  provider = aws.mumbai
+  vpc_id   = aws_vpc.mumbai.id
+
+  tags = {
+    Name = "nginx-mumbai-igw"
+  }
+}
+
+resource "aws_subnet" "mumbai_public" {
+  provider                = aws.mumbai
+  vpc_id                  = aws_vpc.mumbai.id
+  cidr_block              = "10.10.1.0/24"
+  availability_zone       = data.aws_availability_zones.mumbai.names[0]
+  map_public_ip_on_launch = true
+
+  tags = {
+    Name = "nginx-mumbai-public-subnet"
+  }
+}
+
+resource "aws_route_table" "mumbai_public" {
+  provider = aws.mumbai
+  vpc_id   = aws_vpc.mumbai.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.mumbai.id
+  }
+}
+
+resource "aws_route_table_association" "mumbai_public" {
+  provider       = aws.mumbai
+  subnet_id      = aws_subnet.mumbai_public.id
+  route_table_id = aws_route_table.mumbai_public.id
+}
+
+resource "aws_security_group" "mumbai_nginx" {
+  provider    = aws.mumbai
+  name        = "nginx-mumbai-sg"
+  description = "Allow web and SSH traffic"
+  vpc_id      = aws_vpc.mumbai.id
+
+  ingress {
+    description = "HTTP"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "nginx-mumbai-sg"
+  }
+}

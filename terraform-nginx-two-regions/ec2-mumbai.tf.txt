@@ -1,0 +1,40 @@
+data "aws_ami" "amazon_linux_mumbai" {
+  provider    = aws.mumbai
+  most_recent = true
+  owners      = ["137112412989"]
+
+  filter {
+    name   = "name"
+    values = ["al2023-ami-*-kernel-6.1-x86_64"]
+  }
+
+  filter {
+    name   = "architecture"
+    values = ["x86_64"]
+  }
+}
+
+resource "aws_instance" "nginx_mumbai" {
+  provider                    = aws.mumbai
+  ami                         = data.aws_ami.amazon_linux_mumbai.id
+  instance_type               = "t3.micro"
+  subnet_id                   = aws_subnet.mumbai_public.id
+  vpc_security_group_ids      = [aws_security_group.mumbai_nginx.id]
+  associate_public_ip_address = true
+
+  user_data = <<-EOF
+              #!/bin/bash
+              dnf install -y nginx
+              systemctl enable nginx
+              systemctl start nginx
+              echo "<h1>Nginx server: Mumbai (ap-south-1)</h1>" > /usr/share/nginx/html/index.html
+              EOF
+
+  tags = {
+    Name = "nginx-mumbai"
+  }
+}
+
+output "mumbai_nginx_url" {
+  value = "http://${aws_instance.nginx_mumbai.public_ip}"
+}
